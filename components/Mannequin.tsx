@@ -27,11 +27,15 @@ export function Mannequin() {
   const [reg, setReg] = useState<Regions>(DEFAULT);
   const [pos, setPos] = useState(50);
   const [bad, setBad] = useState(false);
+  const [pre, setPre] = useState("");
 
   useEffect(() => {
-    fetch("/api/mannequin/regions")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
+    // Usa a pessoa criada por IA se estiver pronta; senão, o manequim.
+    fetch("/api/mannequin/h_regions")
+      .then((r) => (r.ok ? { r, p: "h_" } : fetch("/api/mannequin/regions").then((r2) => ({ r: r2, p: "" }))))
+      .then(async ({ r, p }) => ({ j: r.ok ? await r.json() : null, p }))
+      .then(({ j, p }) => {
+        setPre(p);
         if (!j) return;
         const next = { ...DEFAULT };
         (Object.keys(DEFAULT) as (keyof Regions)[]).forEach((k) => { if (valid(j[k])) next[k] = j[k]; });
@@ -66,13 +70,13 @@ export function Mannequin() {
         <div>
           <div className="card relative mx-auto aspect-[2/3] w-full max-w-[380px] select-none overflow-hidden bg-[#f1e7da]">
             {bad ? (
-              <div className="grid h-full place-items-center p-6 text-center text-sm text-ink/50">As imagens do manequim ainda estão sendo preparadas.</div>
+              <div className="grid h-full place-items-center p-6 text-center text-sm text-ink/50">As imagens de demonstração ainda estão sendo preparadas.</div>
             ) : (
               <>
-                <div className="absolute inset-0"><img src="/api/mannequin/base" alt="Manequim de demonstração" className="h-full w-full object-cover" style={layer} onError={() => setBad(true)} draggable={false} /></div>
+                <div className="absolute inset-0"><img src={`/api/mannequin/${pre}base`} alt={pre ? "Modelo criada por IA" : "Manequim de demonstração"} className="h-full w-full object-cover" style={layer} onError={() => setBad(true)} draggable={false} /></div>
                 {sel && (
                   <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${pos}%)` }}>
-                    <img src={`/api/mannequin/${sel}`} alt={`Depois: ${INFO[sel]?.title}`} className="h-full w-full object-cover" style={layer} draggable={false} />
+                    <img src={`/api/mannequin/${pre}${sel}`} alt={`Depois: ${INFO[sel]?.title}`} className="h-full w-full object-cover" style={layer} draggable={false} />
                   </div>
                 )}
                 {sel && (
@@ -96,7 +100,7 @@ export function Mannequin() {
               </>
             )}
           </div>
-          <p className="mt-2 text-center text-xs text-ink/40">Imagens ilustrativas em manequim.</p>
+          <p className="mt-2 text-center text-xs text-ink/40">{pre ? "Pessoa criada por inteligência artificial, não é uma pessoa real nem uma paciente. Imagens ilustrativas." : "Imagens ilustrativas em manequim."}</p>
         </div>
 
         <div>
