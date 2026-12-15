@@ -18,12 +18,12 @@ export async function POST(req: Request) {
     const aspect = (["p", "l", "s"].includes(b.aspect) ? b.aspect : "s") as keyof typeof SIZE;
     const wa = String(b.whatsapp || "").replace(/\D/g, "");
     const name = String(b.name || "").trim();
-    const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(b.photo || ""));
+    const m = /^data:image\/(jpeg|webp);base64,(.+)$/.exec(String(b.photo || ""));
     if (!b.consent || !b.adult) return fail(new Error("É preciso aceitar o consentimento."), 400);
     if (!Object.hasOwn(PROCEDURES, procedure) || !INTENSITIES.some((i) => i.id === intensity)) return fail(new Error("Procedimento inválido."), 400);
     if (name.length < 2 || wa.length < 10 || wa.length > 13) return fail(new Error("Informe seu nome e WhatsApp com DDD."), 400);
     if (!m) return fail(new Error("Foto inválida."), 400);
-    const photo = Buffer.from(m[1], "base64");
+    const photo = Buffer.from(m[2], "base64");
     if (photo.length > 3_800_000) return fail(new Error("Foto muito grande."), 413);
 
     let created;
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
 
     const form = new FormData();
     form.append("model", process.env.SUNBURST_MODEL || "gpt-image-2.5-sunburst");
-    form.append("image", new Blob([photo], { type: "image/jpeg" }), "foto.jpg");
+    form.append("image", new Blob([photo], { type: `image/${m[1]}` }), `foto.${m[1] === "jpeg" ? "jpg" : "webp"}`);
     form.append("prompt", procedurePrompt(procedure, intensity));
     form.append("size", SIZE[aspect]);
     form.append("quality", process.env.SIM_QUALITY || "medium");

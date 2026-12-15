@@ -13,11 +13,13 @@ export const GROUPS: { id: Group; label: string; note?: string }[] = [
   { id: "cirurgicos", label: "Cirúrgicos", note: "A simulação é só uma ideia visual: o resultado cirúrgico real depende da avaliação do cirurgião." },
 ];
 
-type Proc = {
+export type Proc = {
   label: string;
   short: string;
   emoji: string;
   group: Group;
+  // Ângulos sugeridos (até 3). O primeiro é obrigatório; sem isso, só a foto de frente.
+  angles?: string[];
   photoTip: string;
   // Só esta região pode mudar; o resto da foto fica idêntico.
   region: string;
@@ -70,13 +72,22 @@ export const PROCEDURES = {
   },
   mandibula: {
     label: "Mandíbula e queixo", short: "Definição do contorno do rosto", emoji: "💎", group: "contorno",
+    angles: ["Frente", "Perfil direito", "Perfil esquerdo"],
     photoTip: "Rosto de frente ou de perfil, queixo levemente para cima, boa luz e pescoço visível.",
     region: "the jawline and the chin",
     discreto: "a slightly more defined jawline and a marginally more projected chin, in natural proportion",
     moderado: "a clearly more defined, sharper jawline and a more projected chin, still in natural proportion with the face",
   },
+  harmonizacao: {
+    label: "Harmonização facial", short: "Lábios, maçãs, mandíbula e queixo juntos", emoji: "🌟", group: "contorno", angles: ["Frente", "Perfil direito", "Perfil esquerdo"],
+    photoTip: "Rosto de frente e, se puder, de perfil dos dois lados. Cabelo fora do rosto, boa luz.",
+    region: "the lips, the cheekbones, the jawline and the chin",
+    discreto: "a subtle, balanced harmonization: slightly fuller lips, slightly higher cheekbones, a slightly more defined jawline and chin, all in natural proportion",
+    moderado: "a clearly harmonized face: fuller lips, higher and more defined cheekbones, a sharper jawline and a more projected chin, all balanced and natural-looking",
+  },
   papada: {
     label: "Papada", short: "Redução da gordura embaixo do queixo", emoji: "🪞", group: "contorno",
+    angles: ["Frente", "Perfil direito", "Perfil esquerdo"],
     photoTip: "De perfil ou de frente com o queixo levemente para cima, pescoço bem visível e boa luz.",
     region: "the area under the chin (submental fat) and the neck line",
     discreto: "slightly less fullness under the chin and a slightly better defined neck-to-jaw angle",
@@ -84,6 +95,7 @@ export const PROCEDURES = {
   },
   nariz: {
     label: "Rinomodelação", short: "Ponte e ponta do nariz", emoji: "👃", group: "contorno",
+    angles: ["Frente", "Perfil direito", "Perfil esquerdo"],
     photoTip: "Rosto de frente ou de perfil, cabelo longe do rosto, boa luz.",
     region: "the nose",
     discreto: "a subtle refinement: a slightly straighter nasal bridge and a slightly more defined, marginally lifted tip, keeping the nostrils and overall nose size natural",
@@ -98,6 +110,7 @@ export const PROCEDURES = {
   },
   rinoplastia: {
     label: "Rinoplastia", short: "Cirurgia do nariz", emoji: "🩺", group: "cirurgicos",
+    angles: ["Frente", "Perfil direito", "Perfil esquerdo"],
     photoTip: "Rosto de frente ou de perfil, cabelo longe do rosto, boa luz.",
     region: "the nose",
     discreto: "a refined nose: slightly smaller overall size, a straighter bridge and a more defined tip, harmonious with the face",
@@ -118,3 +131,7 @@ export function procedurePrompt(id: ProcedureId, intensity: Intensity): string {
 
 // Preços de referência do modelo de imagem (USD por 1M de tokens) e câmbio. Ajuste aqui se mudarem.
 export const PRICE = { text_in: 5, image_in: 8, image_out: 30, usd_brl: 5.5 };
+
+// Versão tipada para leitura (ângulos são opcionais).
+export const PROC: Record<ProcedureId, Proc> = PROCEDURES;
+export const MAX_ANGLES = 3;
