@@ -25,9 +25,9 @@ function maskPhone(v: string) {
 }
 const ratio = (a: Aspect) => (a === "p" ? "2/3" : a === "l" ? "3/2" : "1/1");
 
-export function Simulator({ clinic }: { clinic: Clinic }) {
-  const [step, setStep] = useState<Step>("procedure");
-  const [procedure, setProcedure] = useState<ProcedureId | null>(null);
+export function Simulator({ clinic, initial }: { clinic: Clinic; initial?: ProcedureId }) {
+  const [step, setStep] = useState<Step>(initial ? "photo" : "procedure");
+  const [procedure, setProcedure] = useState<ProcedureId | null>(initial ?? null);
   const [intensity, setIntensity] = useState<Intensity>("discreto");
   const [photos, setPhotos] = useState<(Photo | null)[]>([null, null, null]);
   const [name, setName] = useState("");

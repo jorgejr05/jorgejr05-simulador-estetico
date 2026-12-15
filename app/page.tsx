@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Mannequin } from "@/components/Mannequin";
 import { ArrowRight, Camera, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
 
 const STEPS = [
@@ -22,7 +23,9 @@ export default function Home() {
         <Link href="/c/demo" className="btn btn-primary mt-8">Testar o simulador <ArrowRight size={18} /></Link>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <Mannequin />
+
+      <section className="mt-16 grid gap-4 sm:grid-cols-3">
         {STEPS.map((s) => (
           <div key={s.title} className="card p-6">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-100 text-rose-600"><s.icon size={20} /></span>
