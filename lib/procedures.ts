@@ -129,6 +129,12 @@ export function procedurePrompt(id: ProcedureId, intensity: Intensity): string {
   return `Edit this photo of an adult to preview a possible result of a ${p.label.toLowerCase()} ${surgical}. Change ONLY ${p.region}: apply ${p[intensity]}. ${KEEP}`;
 }
 
+// Vários procedimentos de uma vez, partindo da foto ORIGINAL (uma única edição preserva melhor a identidade que várias em cadeia).
+export function combinedPrompt(items: { id: ProcedureId; intensity: Intensity }[]): string {
+  const list = items.map(({ id, intensity }, i) => `${i + 1}. ${PROC[id].label} - change ONLY ${PROC[id].region}: ${PROC[id][intensity]}.`).join(" ");
+  return `Edit this photo of an adult to preview the combined result of several facial aesthetic treatments done together. Apply all of these, each limited to its own region: ${list} The changes must work together harmoniously and look natural and proportional on this specific face; do not over-correct. ${KEEP}`;
+}
+
 // Preços de referência do modelo de imagem (USD por 1M de tokens) e câmbio. Ajuste aqui se mudarem.
 export const PRICE = { text_in: 5, image_in: 8, image_out: 30, usd_brl: 5.5 };
 

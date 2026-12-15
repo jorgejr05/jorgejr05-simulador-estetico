@@ -10,7 +10,9 @@ type Step = "procedure" | "photo" | "contact" | "making" | "result";
 type Aspect = "p" | "l" | "s";
 type Photo = { dataUrl: string; aspect: Aspect };
 type Item = { angle: number; after: string };
-type Version = { key: number; label: string; procedure: ProcedureId; intensity: Intensity; items: Item[]; failed: number };
+type Combo = { id: ProcedureId; intensity: Intensity };
+type Version = { key: number; label: string; procedure: ProcedureId; intensity: Intensity; items: Item[]; failed: number; combo?: Combo[] };
+const ALL_ANGLES = ["Frente", "Perfil direito", "Perfil esquerdo"];
 
 const MAKING = ["Analisando a sua foto…", "Mapeando a região escolhida…", "Aplicando a simulação…", "Ajustando luz e naturalidade…", "Quase pronto…"];
 const ANGLE_FALLBACK = ["Frente"];
@@ -91,9 +93,9 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
   }
 
   // Gera uma versão. `base` = imagens de partida (fotos originais ou o resultado da versão atual).
-  async function run(proc: ProcedureId, inten: Intensity, fromResult: boolean) {
+  async function run(proc: ProcedureId, inten: Intensity, fromResult: boolean, combo?: Combo[]) {
     const prev = versions[active];
-    const wanted = PROC[proc].angles || ANGLE_FALLBACK;
+    const wanted = combo ? (combo.some((c) => PROC[c.id].angles) ? ALL_ANGLES : ANGLE_FALLBACK) : PROC[proc].angles || ANGLE_FALLBACK;
     const sources: { angle: number; src: string; aspect: Aspect }[] = [];
     photos.forEach((p, i) => {
       if (!p || i >= wanted.length) return;
@@ -112,7 +114,7 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
         const res = await fetch("/api/simular", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clinic: clinic.slug, procedure: proc, intensity: inten, photo: s.src, aspect: s.aspect, name: name.trim(), whatsapp: phone, consent, adult }),
+          body: JSON.stringify({ clinic: clinic.slug, ...(combo ? { combo } : { procedure: proc, intensity: inten }), photo: s.src, aspect: s.aspect, name: name.trim(), whatsapp: phone, consent, adult }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "A simulação falhou.");
@@ -126,8 +128,8 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
       setStep(versions.length ? "result" : "contact");
       return;
     }
-    const label = fromResult && prev ? `${prev.label} + ${PROC[proc].label}` : PROC[proc].label;
-    const v: Version = { key: ++counter.current, label, procedure: proc, intensity: inten, items: ok.map((o) => ({ angle: o.angle, after: o.after })), failed: sources.length - ok.length };
+    const label = combo ? `Resultado final (${combo.length})` : fromResult && prev ? `${prev.label} + ${PROC[proc].label}` : PROC[proc].label;
+    const v: Version = { key: ++counter.current, label, procedure: proc, intensity: inten, items: ok.map((o) => ({ angle: o.angle, after: o.after })), failed: sources.length - ok.length, combo };
     setVersions((cur) => [...cur, v]);
     setActive(versions.length);
     setAngle(v.items[0].angle);
@@ -143,6 +145,21 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
     await run(procedure, intensity, false).catch((e) => setError(e instanceof Error ? e.message : "Erro"));
   }
 
+  function openFinal() {
+    const seen = new Map<ProcedureId, Intensity>();
+    versions.filter((v) => !v.combo).forEach((v) => seen.set(v.procedure, v.intensity));
+    setFin([...seen.entries()].map(([id, intensity]) => ({ id, intensity, on: true })));
+    setFinOpen(true);
+    setMore(false);
+  }
+  async function runFinal() {
+    const chosen = fin.filter((f) => f.on).map(({ id, intensity }) => ({ id, intensity }));
+    if (!chosen.length) return;
+    setFinOpen(false);
+    await run(chosen[0].id, chosen[0].intensity, false, chosen).catch((e) => setError(e instanceof Error ? e.message : "Erro"));
+  }
+  const distinct = new Set(versions.filter((v) => !v.combo).map((v) => v.procedure)).size;
+
   function newProcedure() {
     setProcedure(null);
     setStep("procedure");
@@ -154,9 +171,11 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
   const aspect = (curItem && photos[curItem.angle]?.aspect) || "s";
 
   const wa = `https://wa.me/${clinic.whatsapp}?text=${encodeURIComponent(
-    `Olá! Sou ${name.trim()}. Fiz uma simulação de ${cur ? cur.label.toLowerCase() : "procedimento"} no site e gostaria de agendar uma avaliação. (código ${lastId ? lastId.slice(0, 8) : ""})`,
+    `Olá! Sou ${name.trim()}. Fiz uma simulação de ${cur ? (cur.combo ? cur.combo.map((c) => PROC[c.id].label.toLowerCase()).join(", ") : cur.label.toLowerCase()) : "procedimento"} no site e gostaria de agendar uma avaliação. (código ${lastId ? lastId.slice(0, 8) : ""})`,
   )}`;
   const back = step === "photo" ? (have.length ? "contact" : "procedure") : step === "contact" ? "procedure" : step === "procedure" && versions.length ? "result" : null;
+  const [finOpen, setFinOpen] = useState(false);
+  const [fin, setFin] = useState<(Combo & { on: boolean })[]>([]);
   const [mp, setMp] = useState<ProcedureId>("labios");
   const [mi, setMi] = useState<Intensity>("discreto");
 
@@ -299,14 +318,14 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
           {versions.length > 1 && (
             <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
               {versions.map((v, i) => (
-                <button key={v.key} onClick={() => { setActive(i); setAngle(v.items[0].angle); setPos(50); }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${i === active ? "border-rose-500 bg-rose-50 text-rose-700" : "border-ink/10 bg-white text-ink/60"}`}>{i + 1}. {v.label} · {v.intensity}</button>
+                <button key={v.key} onClick={() => { setActive(i); setAngle(v.items[0].angle); setPos(50); }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${i === active ? "border-rose-500 bg-rose-50 text-rose-700" : "border-ink/10 bg-white text-ink/60"}`}>{v.combo ? "⭐ " : `${i + 1}. `}{v.label}{v.combo ? "" : ` · ${v.intensity}`}</button>
               ))}
             </div>
           )}
           {cur.items.length > 1 && (
             <div className="mt-3 flex gap-2">
               {cur.items.map((it) => (
-                <button key={it.angle} onClick={() => { setAngle(it.angle); setPos(50); }} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${it.angle === curItem.angle ? "bg-ink text-white" : "bg-white text-ink/60 ring-1 ring-ink/10"}`}>{(PROC[cur.procedure].angles || ANGLE_FALLBACK)[it.angle]}</button>
+                <button key={it.angle} onClick={() => { setAngle(it.angle); setPos(50); }} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${it.angle === curItem.angle ? "bg-ink text-white" : "bg-white text-ink/60 ring-1 ring-ink/10"}`}>{(cur.combo ? ALL_ANGLES : PROC[cur.procedure].angles || ANGLE_FALLBACK)[it.angle]}</button>
               ))}
             </div>
           )}
@@ -324,7 +343,34 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
             <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label="Comparar antes e depois" className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
           </div>
           {cur.failed > 0 && <p className="mt-2 text-xs text-ink/50">Um dos ângulos não pôde ser simulado (a foto foi recusada). Os demais estão acima.</p>}
-          <p className="mt-3 text-xs text-ink/50">Imagem ilustrativa gerada por IA. Não é uma promessa de resultado: o planejamento real é definido na avaliação com o profissional.{PROC[cur.procedure].group === "cirurgicos" ? " Em procedimentos cirúrgicos, o resultado real pode ser bem diferente da simulação." : ""}</p>
+          <p className="mt-3 text-xs text-ink/50">Imagem ilustrativa gerada por IA. Não é uma promessa de resultado: o planejamento real é definido na avaliação com o profissional.{(cur.combo ? cur.combo.some((c) => PROC[c.id].group === "cirurgicos") : PROC[cur.procedure].group === "cirurgicos") ? " Em procedimentos cirúrgicos, o resultado real pode ser bem diferente da simulação." : ""}</p>
+          {error && !more && !finOpen && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-600">{error}</p>}
+          {cur.combo && <p className="mt-3 text-sm font-semibold">Inclui: <span className="font-normal text-ink/70">{cur.combo.map((c) => `${PROC[c.id].label} (${c.intensity})`).join(" · ")}</span></p>}
+          {distinct >= 2 && !finOpen && (
+            <button onClick={openFinal} className="mt-5 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 to-rose-600 p-4 text-left text-white shadow-lg shadow-rose-500/25">
+              <Sparkles className="shrink-0" />
+              <span><span className="block font-bold">Ver o resultado final com tudo junto</span><span className="block text-xs text-white/80">Combine os {distinct} procedimentos que você simulou em uma única imagem</span></span>
+            </button>
+          )}
+          {finOpen && (
+            <div className="card mt-5 p-4">
+              <div className="flex items-center justify-between"><p className="font-bold">Resultado final</p><button aria-label="Fechar" onClick={() => setFinOpen(false)} className="text-ink/40"><X size={18} /></button></div>
+              <p className="mt-1 text-xs text-ink/50">Escolha o que entra. Tudo é aplicado de uma vez na sua foto original.</p>
+              <div className="mt-3 space-y-2">
+                {fin.map((f, i) => (
+                  <div key={f.id} className="flex items-center gap-3 rounded-xl border border-ink/10 p-2.5">
+                    <input type="checkbox" className="h-4 w-4 accent-rose-500" checked={f.on} onChange={(e) => setFin((c) => c.map((x, k) => (k === i ? { ...x, on: e.target.checked } : x)))} />
+                    <span className="flex-1 text-sm font-semibold">{PROC[f.id].label}</span>
+                    <select className="rounded-lg border border-ink/10 bg-white px-2 py-1 text-xs" value={f.intensity} onChange={(e) => setFin((c) => c.map((x, k) => (k === i ? { ...x, intensity: e.target.value as Intensity } : x)))}>
+                      {INTENSITIES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+              <button className="btn btn-primary mt-3 w-full" disabled={!fin.some((f) => f.on)} onClick={runFinal}>Gerar resultado final</button>
+            </div>
+          )}
           <a href={wa} target="_blank" rel="noreferrer" className="btn btn-primary mt-5 w-full"><MessageCircle size={18} /> Quero uma avaliação com a {clinic.name}</a>
 
           {!more ? (
