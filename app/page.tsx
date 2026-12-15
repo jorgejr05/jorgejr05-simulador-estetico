@@ -3,7 +3,7 @@ import { ArrowRight, Camera, MessageCircle, ShieldCheck, Sparkles } from "lucide
 
 const STEPS = [
   { icon: Camera, title: "A cliente envia uma selfie", text: "Direto do celular, sem baixar app, com orientação de como tirar a foto." },
-  { icon: Sparkles, title: "Escolhe o procedimento", text: "Lábios e nariz no início. A IA mostra uma simulação visual em menos de um minuto." },
+  { icon: Sparkles, title: "Escolhe o procedimento", text: "Botox, preenchimentos, contorno do rosto, papada, nariz e pálpebras. A IA mostra uma simulação visual em menos de um minuto." },
   { icon: MessageCircle, title: "Você recebe o lead pronto", text: "Nome, WhatsApp, procedimento e o resultado simulado, para a conversa já começar quente." },
 ];
 

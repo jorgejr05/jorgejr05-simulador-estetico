@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Check, Loader2, MessageCircle, RefreshCw, ShieldCheck, Upload } from "lucide-react";
-import { INTENSITIES, PROCEDURES, type Intensity, type ProcedureId } from "@/lib/procedures";
+import { GROUPS, INTENSITIES, PROCEDURES, type Intensity, type ProcedureId } from "@/lib/procedures";
 import { fileToResized } from "@/lib/image";
 
 type Clinic = { slug: string; name: string; whatsapp: string; tagline?: string | null };
@@ -100,7 +100,7 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
   const back = step === "photo" ? "procedure" : step === "contact" ? "photo" : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pb-10 pt-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-5 pb-10 pt-6">
       <header className="mb-6 flex items-center justify-between">
         {back ? (
           <button onClick={() => setStep(back)} className="flex items-center gap-1 text-sm text-ink/60 hover:text-ink"><ArrowLeft size={16} /> Voltar</button>
@@ -114,17 +114,23 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
         <section className="fade-up">
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight">Veja como você poderia ficar</h1>
           <p className="mt-2 text-ink/60">{clinic.tagline || "Simule o resultado visual antes da sua avaliação com a equipe."}</p>
-          <div className="mt-6 space-y-3">
-            {(Object.keys(PROCEDURES) as ProcedureId[]).map((id) => (
-              <button key={id} onClick={() => { setProcedure(id); setStep("photo"); }} className="card flex w-full items-center gap-4 p-5 text-left transition hover:-translate-y-0.5">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-rose-100 text-2xl">{PROCEDURES[id].emoji}</span>
-                <span>
-                  <span className="block font-bold">{PROCEDURES[id].label}</span>
-                  <span className="block text-sm text-ink/60">{PROCEDURES[id].short}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          {GROUPS.map((g) => (
+            <div key={g.id} className="mt-6">
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink/50">{g.label}</h2>
+              {g.note && <p className="mb-2 text-xs text-ink/50">{g.note}</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(Object.keys(PROCEDURES) as ProcedureId[]).filter((id) => PROCEDURES[id].group === g.id).map((id) => (
+                  <button key={id} onClick={() => { setProcedure(id); setStep("photo"); }} className="card flex w-full items-center gap-3 p-4 text-left transition hover:-translate-y-0.5">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-100 text-xl">{PROCEDURES[id].emoji}</span>
+                    <span>
+                      <span className="block text-[15px] font-bold leading-tight">{PROCEDURES[id].label}</span>
+                      <span className="block text-xs text-ink/60">{PROCEDURES[id].short}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
           <p className="mt-6 flex items-start gap-2 text-xs text-ink/50"><ShieldCheck size={14} className="mt-0.5 shrink-0" /> Sua foto original não é guardada. A imagem simulada fica disponível por 7 dias.</p>
         </section>
       )}
@@ -207,7 +213,7 @@ export function Simulator({ clinic }: { clinic: Clinic }) {
             <span className="absolute right-3 top-3 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white">Simulação</span>
             <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label="Comparar antes e depois" className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
           </div>
-          <p className="mt-3 text-xs text-ink/50">Imagem ilustrativa gerada por IA. Não é uma promessa de resultado: o planejamento real é definido na avaliação com o profissional.</p>
+          <p className="mt-3 text-xs text-ink/50">Imagem ilustrativa gerada por IA. Não é uma promessa de resultado: o planejamento real é definido na avaliação com o profissional.{procedure && PROCEDURES[procedure].group === "cirurgicos" ? " Em procedimentos cirúrgicos, o resultado real pode ser bem diferente da simulação." : ""}</p>
           <a href={wa} target="_blank" rel="noreferrer" className="btn btn-primary mt-5 w-full"><MessageCircle size={18} /> Quero uma avaliação com a {clinic.name}</a>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <button className="btn btn-soft" onClick={() => setStep("contact")}><RefreshCw size={16} /> Outra intensidade</button>

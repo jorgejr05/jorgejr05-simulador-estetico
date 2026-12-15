@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     const name = String(b.name || "").trim();
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(b.photo || ""));
     if (!b.consent || !b.adult) return fail(new Error("É preciso aceitar o consentimento."), 400);
-    if (!PROCEDURES[procedure] || !INTENSITIES.some((i) => i.id === intensity)) return fail(new Error("Procedimento inválido."), 400);
+    if (!Object.hasOwn(PROCEDURES, procedure) || !INTENSITIES.some((i) => i.id === intensity)) return fail(new Error("Procedimento inválido."), 400);
     if (name.length < 2 || wa.length < 10 || wa.length > 13) return fail(new Error("Informe seu nome e WhatsApp com DDD."), 400);
     if (!m) return fail(new Error("Foto inválida."), 400);
     const photo = Buffer.from(m[1], "base64");
